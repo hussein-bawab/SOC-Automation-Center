@@ -1,0 +1,577 @@
+
+{% extends "base.html" %}
+
+{% block title %}Alert #{{ alert.alert_id }}{% endblock %}
+{% block heading %}Alert Investigation{% endblock %}
+
+{% block content %}
+<!-- 1. ALERT DETAILS AND CURRENT OWNER -->
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">ALERT #{{ alert.alert_id }}</span>
+            <h2>{{ alert.alert_name }}</h2>
+            <p class="muted">{{ alert.source }} · {{ alert.created_at }}</p>
+        </div>
+
+        <span class="severity {{ alert.severity|lower }}">
+            {{ alert.severity }}
+        </span>
+    </div>
+
+    <div class="detail-grid">
+        <div>
+            <label>Status</label>
+            <b>{{ alert.status }}</b>
+        </div>
+        <div>
+            <label>Source IP</label>
+            <b>{{ alert.source_ip or "—" }}</b>
+        </div>
+        <div>
+            <label>External Event ID</label>
+            <b>{{ alert.external_event_id or "—" }}</b>
+        </div>
+        <div>
+            <label>Current Owner</label>
+            <b>{{ assignment.owner_name if assignment else "Unassigned" }}</b>
+        </div>
+    </div>
+
+    <!-- 2. START INVESTIGATION -->
+    {% if team in ["SOC Analyst L1", "SOC Analyst L2"]
+          and assignment
+          and assignment.assigned_to_user_id == current_user.user_id
+          and alert.status == "New" %}
+        <form method="post" action="{{ url_for('start_alert_investigation', alert_id=alert.alert_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button primary" type="submit">Start Investigation</button>
+        </form>
+    {% endif %}
+
+    <!-- 3. CLAIM ALERT -->
+    {% if not assignment %}
+        {% if team == "SOC Analyst L1" and alert.status in ["New", "In Progress"] %}
+            <form method="post" action="{{ url_for('claim_alert', alert_id=alert.alert_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button primary" type="submit">Claim This Alert</button>
+            </form>
+        {% elif team == "SOC Analyst L2" and alert.status == "Escalated" %}
+            <form method="post" action="{{ url_for('claim_alert', alert_id=alert.alert_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button primary" type="submit">Claim Escalated Alert</button>
+            </form>
+        {% endif %}
+    {% endif %}
+</section>
+
+
+<!-- WAZUH ORIGINAL EVENT DETAILS -->
+{% if alert.source == "Wazuh" %}
+<section class="panel">
+    <h2>Wazuh Event Details</h2>
+
+    {% if wazuh_event %}
+        {% set rule = wazuh_event.get("rule", {}) %}
+        {% set agent = wazuh_event.get("agent", {}) %}
+        {% set mitre = rule.get("mitre", {}) %}
+        {% set win = wazuh_event.get("data", {}).get("win", {}) %}
+        {% set win_system = win.get("system", {}) %}
+        {% set win_event = win.get("eventdata", {}) %}
+        {% set event_id = win_system.get("eventID", "")|string %}
+
+        <div class="detail-grid">
+            <div>
+                <label>Wazuh Rule ID</label>
+                <b>{{ rule.get("id", "—") }}</b>
+            </div>
+            <div>
+                <label>Rule Level</label>
+                <b>{{ rule.get("level", "—") }}</b>
+            </div>
+            <div>
+                <label>Agent Name</label>
+                <b>{{ agent.get("name", "—") }}</b>
+            </div>
+            <div>
+                <label>Agent ID</label>
+                <b>{{ agent.get("id", "—") }}</b>
+            </div>
+            <div>
+                <label>Windows Event ID</label>
+                <b>{{ win_system.get("eventID", "—") }}</b>
+            </div>
+            <div>
+                <label>Computer</label>
+                <b>{{ win_system.get("computer", "—") }}</b>
+            </div>
+            <div>
+                <label>Original Event Timestamp</label>
+                <b>{{ win_system.get("systemTime", wazuh_event.get("timestamp", "—")) }}</b>
+            </div>
+            <div>
+                <label>Event Channel</label>
+                <b>{{ win_system.get("channel", "—") }}</b>
+            </div>
+        </div>
+
+        <div class="handoff-section">
+            <label>Wazuh Rule Description</label>
+            <p>{{ rule.get("description", "No rule description supplied.") }}</p>
+        </div>
+
+        {% if mitre %}
+        <div class="handoff-section">
+            <label>MITRE ATT&CK</label>
+            <p>
+                Tactics: {{ mitre.get("tactic", [])|join(", ") or "—" }}<br>
+                Techniques: {{ mitre.get("technique", [])|join(", ") or "—" }}<br>
+                Technique IDs: {{ mitre.get("id", [])|join(", ") or "—" }}
+            </p>
+        </div>
+        {% endif %}
+
+
+        <!-- WINDOWS SECURITY LOGIN FAILURE: EVENT 4625 -->
+        {% if event_id == "4625" %}
+        <div class="handoff-section">
+            <label>Windows Security Event Information</label>
+
+            <p><b>Target Username:</b>
+                {{ win_event.get("targetUserName", "—") }}
+            </p>
+
+            <p><b>Target Domain:</b>
+                {{ win_event.get("targetDomainName", "—") }}
+            </p>
+
+            <p><b>Logon Type:</b>
+                {{ win_event.get("logonType", "—") }}
+            </p>
+
+            <p><b>Source IP:</b>
+                {{ win_event.get("ipAddress", "—") }}
+            </p>
+
+            <p><b>Workstation:</b>
+                {{ win_event.get("workstationName", "—") }}
+            </p>
+
+            {% set status_code = win_event.get("status", "")|lower %}
+            {% set sub_status = win_event.get("subStatus", "")|lower %}
+
+            <p><b>Failure Reason:</b>
+                {% if sub_status == "0xc000006a" %}
+                    Incorrect password
+                {% elif sub_status == "0xc0000064" %}
+                    Unknown username
+                {% elif status_code == "0xc000006d" %}
+                    Logon failed (specific reason unavailable)
+                {% else %}
+                    {{ win_event.get("failureReason", "Not provided") }}
+                {% endif %}
+            </p>
+
+            <p><b>Status:</b>
+                {{ win_event.get("status", "—") }}
+            </p>
+
+            <p><b>Sub Status:</b>
+                {{ win_event.get("subStatus", "—") }}
+            </p>
+
+            {% if win_event.get("processName") %}
+            <p><b>Caller Process:</b>
+                {{ win_event.get("processName") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("processId") %}
+            <p><b>Caller Process ID:</b>
+                {{ win_event.get("processId") }}
+            </p>
+            {% endif %}
+        </div>
+
+
+        <!-- SYSMON PROCESS CREATION: EVENT 1 -->
+        {% elif event_id == "1" %}
+        <div class="handoff-section">
+            <label>Sysmon Process Information</label>
+
+            {% if win_event.get("image") %}
+            <p><b>Process Name:</b>
+                {{ win_event.get("image") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("processId") %}
+            <p><b>Process ID:</b>
+                {{ win_event.get("processId") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("user") %}
+            <p><b>User:</b>
+                {{ win_event.get("user") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("commandLine") %}
+            <p><b>Command Line:</b>
+                {{ win_event.get("commandLine") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("parentImage") %}
+            <p><b>Parent Process:</b>
+                {{ win_event.get("parentImage") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("parentProcessId") %}
+            <p><b>Parent Process ID:</b>
+                {{ win_event.get("parentProcessId") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("integrityLevel") %}
+            <p><b>Integrity Level:</b>
+                {{ win_event.get("integrityLevel") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("hashes") %}
+            <p><b>Hashes:</b>
+                {{ win_event.get("hashes") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("utcTime") %}
+            <p><b>Process Event Time:</b>
+                {{ win_event.get("utcTime") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("description") %}
+            <p><b>File Description:</b>
+                {{ win_event.get("description") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("product") %}
+            <p><b>Product:</b>
+                {{ win_event.get("product") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("company") %}
+            <p><b>Company:</b>
+                {{ win_event.get("company") }}
+            </p>
+            {% endif %}
+
+            {% if win_event.get("fileVersion") %}
+            <p><b>File Version:</b>
+                {{ win_event.get("fileVersion") }}
+            </p>
+            {% endif %}
+        </div>
+
+
+        <!-- OTHER WINDOWS EVENT TYPES -->
+        {% elif win_event %}
+        <div class="handoff-section">
+            <label>Windows Event Information</label>
+
+            {% for key, value in win_event.items() %}
+                {% if value is not none and value|string|trim != "" %}
+                <p>
+                    <b>{{ key|replace("_", " ")|replace("camel", "")|title }}:</b>
+                    {{ value }}
+                </p>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        {% else %}
+        <div class="handoff-section">
+            <label>Windows Event Information</label>
+            <p class="muted">
+                No additional Windows event data was supplied by Wazuh.
+            </p>
+        </div>
+        {% endif %}
+
+
+        <!-- COMPLETE ORIGINAL EVENT -->
+        <details>
+            <summary>View complete original Wazuh event (JSON)</summary>
+            <pre class="wazuh-json">{{ wazuh_event|tojson(indent=2) }}</pre>
+        </details>
+
+    {% else %}
+        <p class="muted">
+            No original Wazuh event details are stored for this alert yet.
+            Run Wazuh synchronization again to backfill details for previously imported alerts.
+        </p>
+    {% endif %}
+</section>
+{% endif %}
+
+
+<!-- 4. L1 INVESTIGATION NOTES -->
+{% if team == "SOC Analyst L1"
+      and assignment
+      and assignment.assigned_to_user_id == current_user.user_id
+      and alert.status == "In Progress" %}
+<section class="panel">
+    <h2>Add Investigation Note</h2>
+
+    <form method="post" action="{{ url_for('add_note', alert_id=alert.alert_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="note_text">
+            Findings, evidence, IOCs, affected hosts/users, timestamps, or actions taken
+        </label>
+
+        <textarea id="note_text" name="note_text" rows="5" required></textarea>
+
+        <button class="button" type="submit">Save Investigation Note</button>
+    </form>
+</section>
+
+
+<!-- 5. L1 ESCALATION TO L2 -->
+<section class="panel">
+    <h2>Escalate to SOC Analyst L2</h2>
+    <p class="muted">
+        Complete the handoff so L2 can continue the investigation without repeating initial triage.
+    </p>
+
+    <form method="post"
+          action="{{ url_for('escalate_alert', alert_id=alert.alert_id) }}"
+          class="stack-form">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="summary">Handoff Summary</label>
+        <textarea id="summary" name="summary" rows="3" required></textarea>
+
+        <label for="evidence">Evidence and IOCs</label>
+        <textarea id="evidence" name="evidence" rows="4"></textarea>
+
+        <label for="affected_assets">Affected Hosts / Users</label>
+        <input id="affected_assets" name="affected_assets" type="text">
+
+        <label for="actions_taken">Actions Already Taken</label>
+        <textarea id="actions_taken" name="actions_taken" rows="3"></textarea>
+
+        <label for="escalation_severity">Confirmed Severity</label>
+        <select id="escalation_severity" name="severity">
+            {% for severity in ["Critical", "High", "Medium", "Low"] %}
+                <option value="{{ severity }}"
+                    {% if alert.severity == severity %}selected{% endif %}>
+                    {{ severity }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <label for="reason">Why Is This Alert Being Escalated?</label>
+        <textarea id="reason" name="reason" rows="3" required></textarea>
+
+        <label for="recommended_action">Recommended Next Action</label>
+        <textarea id="recommended_action"
+                  name="recommended_action"
+                  rows="3"
+                  placeholder="For example: isolate the host, reset credentials, or collect memory evidence."
+                  required></textarea>
+
+        <button class="button primary" type="submit">
+            Escalate to L2
+        </button>
+    </form>
+</section>
+{% endif %}
+
+
+<!-- 6. L2 ADVANCED INVESTIGATION -->
+{% if team == "SOC Analyst L2"
+      and assignment
+      and assignment.assigned_to_user_id == current_user.user_id
+      and alert.status == "In Progress" %}
+<section class="panel">
+    <h2>L2 Advanced Investigation</h2>
+    <p class="muted">Record advanced findings separately from the L1 triage notes.</p>
+
+    <form method="post"
+          action="{{ url_for('add_note', alert_id=alert.alert_id) }}"
+          class="stack-form">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="l2_note_text">
+            Advanced findings, log correlation, evidence, IOCs, and actions taken
+        </label>
+
+        <textarea id="l2_note_text" name="note_text" rows="6" required></textarea>
+
+        <button class="button primary" type="submit">
+            Save L2 Investigation Note
+        </button>
+    </form>
+</section>
+{% endif %}
+
+
+<!-- 7. L2 FEEDBACK -->
+{% if team == "SOC Analyst L2"
+      and assignment
+      and assignment.assigned_to_user_id == current_user.user_id %}
+<section class="panel">
+    <h2>L2 Investigation Feedback</h2>
+
+    <form method="post"
+          action="{{ url_for('l2_feedback', alert_id=alert.alert_id) }}"
+          class="stack-form">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="category">Investigation Outcome</label>
+        <select id="category" name="category">
+            <option value="True Positive">True Positive</option>
+            <option value="False Positive">False Positive</option>
+            <option value="Tuning Suggestion">Tuning Suggestion</option>
+        </select>
+
+        <label for="feedback">Feedback for L1</label>
+        <textarea id="feedback" name="feedback" rows="4"></textarea>
+
+        <label class="checkbox">
+            <input type="checkbox" name="resolve" value="yes">
+            Mark alert as resolved and stop the L2 SLA timer.
+        </label>
+
+        <button class="button primary" type="submit">
+            Save L2 Feedback
+        </button>
+    </form>
+</section>
+{% endif %}
+
+
+<!-- 8. SUPERVISOR REASSIGNMENT -->
+{% if current_user.role == "supervisor" %}
+<section class="panel">
+    <h2>Supervisor Reassignment</h2>
+
+    <form method="post"
+          action="{{ url_for('reassign_alert', alert_id=alert.alert_id) }}"
+          class="form-grid">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div>
+            <label for="user_id">Assign to Analyst</label>
+            <select id="user_id" name="user_id" required>
+                {% for analyst in analysts %}
+                    <option value="{{ analyst.user_id }}">
+                        {{ analyst.full_name }} — {{ analyst.team_name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-action">
+            <button class="button" type="submit">Reassign Alert</button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+
+<!-- 9. INVESTIGATION NOTES -->
+<section class="panel">
+    <h2>Investigation Notes</h2>
+
+    {% for note in notes %}
+        <div class="timeline-item">
+            <b>{{ note.full_name }}</b>
+            <small>{{ note.created_at }}</small>
+            <p>{{ note.note_text }}</p>
+        </div>
+    {% else %}
+        <p class="muted">No investigation notes have been recorded.</p>
+    {% endfor %}
+</section>
+
+
+<!-- 10. ESCALATION HANDOFF HISTORY -->
+<section class="panel">
+    <h2>Escalation Handoff History</h2>
+
+    {% for item in history %}
+        <div class="timeline-item handoff-card">
+            <div class="panel-heading">
+                <div>
+                    <b>{{ item.team_name }} · {{ item.actor_name }}</b>
+                    <small>{{ item.created_at }}</small>
+                </div>
+
+                <span class="severity {{ item.handoff_data.get('severity', 'Medium')|lower }}">
+                    {{ item.handoff_data.get('severity', 'Medium') }}
+                </span>
+            </div>
+
+            <div class="handoff-section">
+                <label>Escalation Reason</label>
+                <p>{{ item.escalation_reason or "Not provided" }}</p>
+            </div>
+
+            <div class="handoff-section">
+                <label>Handoff Summary</label>
+                <p>{{ item.handoff_data.get('summary', 'Not provided') }}</p>
+            </div>
+
+            <div class="handoff-section">
+                <label>Evidence and IOCs</label>
+                <p>{{ item.handoff_data.get('evidence', 'Not provided') }}</p>
+            </div>
+
+            <div class="handoff-section">
+                <label>Affected Hosts / Users</label>
+                <p>{{ item.handoff_data.get('affected_assets', 'Not provided') }}</p>
+            </div>
+
+            <div class="handoff-section">
+                <label>Actions Already Taken</label>
+                <p>{{ item.handoff_data.get('actions_taken', 'Not provided') }}</p>
+            </div>
+
+            <div class="handoff-section">
+                <label>Recommended Next Action</label>
+                <p>{{ item.handoff_data.get('recommended_action', 'Not provided') }}</p>
+            </div>
+        </div>
+    {% else %}
+        <p class="muted">No escalation history is available.</p>
+    {% endfor %}
+</section>
+
+
+<!-- 11. L2 FEEDBACK HISTORY -->
+<section class="panel">
+    <h2>L2 Feedback History</h2>
+
+    {% for item in feedback %}
+        <div class="timeline-item">
+            <b>{{ item.category }}</b>
+            <small>{{ item.created_at }}</small>
+            <p>{{ item.feedback }}</p>
+        </div>
+    {% else %}
+        <p class="muted">No L2 feedback has been recorded.</p>
+    {% endfor %}
+</section>
+
+{% endblock %}

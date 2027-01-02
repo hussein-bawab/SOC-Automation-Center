@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}User Management{% endblock %}
+{% block heading %}User Management{% endblock %}
+
+{% block content %}
+
+<!-- ================================================== -->
+<!-- 1. FORM TO CREATE A NEW EMPLOYEE ACCOUNT -->
+<!-- Enter the employee's name, email, role, and team. -->
+<!-- ================================================== -->
+<section class="panel">
+    <h2>Create Employee Account</h2>
+
+    <form method="post" class="form-grid">
+        <!-- Security check: helps prevent unauthorized form submissions. -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <!-- Enter the employee's full name. -->
+        <div>
+            <label for="full_name">Full Name</label>
+            <input id="full_name" name="full_name" type="text" required>
+        </div>
+
+        <!-- Enter the employee's company email address. -->
+        <div>
+            <label for="email">Company Email</label>
+            <input id="email" name="email" type="email" required>
+        </div>
+
+        <!-- Choose whether the new account is an Analyst or Supervisor. -->
+        <div>
+            <label for="role">Application Role</label>
+            <select id="role" name="role">
+                <option value="analyst">Analyst</option>
+                <option value="supervisor">Supervisor</option>
+            </select>
+        </div>
+
+        <!-- Choose the team for an Analyst account. -->
+        <div>
+            <label for="team_id">Operational Team (Analyst)</label>
+            <select id="team_id" name="team_id">
+                <option value="">Select a team</option>
+                {% for team in teams %}
+                    <option value="{{ team.team_id }}">
+                        {{ team.team_name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Submit the form to create the employee account. -->
+        <div class="form-action">
+            <button class="button primary" type="submit">
+                Create Account
+            </button>
+        </div>
+    </form>
+
+    <!-- Show the temporary password after an account is created. -->
+    {% if temporary_password %}
+        <div class="credential-box">
+            <b>
+                Temporary password — provide this to the employee securely:
+            </b>
+            <code>{{ temporary_password }}</code>
+        </div>
+    {% endif %}
+</section>
+
+<!-- ================================================== -->
+<!-- 2. DISPLAY ALL EMPLOYEE ACCOUNTS -->
+<!-- Show each employee's name, email, role, team, and status. -->
+<!-- ================================================== -->
+<section class="panel">
+    <h2>Employee Accounts</h2>
+
+    <div class="table-wrap">
+        <table>
+            <!-- Column headings for the employee list. -->
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Team</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <!-- Create one table row for every employee. -->
+            <tbody>
+                {% for employee in employees %}
+                    <tr>
+                        <td>{{ employee.full_name }}</td>
+                        <td>{{ employee.email }}</td>
+                        <td>{{ employee.role }}</td>
+                        <td>{{ employee.team_names or "—" }}</td>
+                        <td>{{ employee.account_status }}</td>
+
+                        <!-- Choose which account actions are available. -->
+                        <td>
+                            {% if employee.account_status == "active"
+                                  and employee.user_id != current_user.user_id %}
+
+                                <!-- 3. RESET THE PASSWORD OF AN ACTIVE EMPLOYEE -->
+                                <!-- The employee will be required to choose a new password. -->
+                                <form
+                                    method="post"
+                                    action="{{ url_for('reset_user_password', user_id=employee.user_id) }}"
+                                    onsubmit="return confirm('Reset this employee password?')"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token() }}"
+                                    >
+                                    <button class="button small" type="submit">
+                                        Reset Password
+                                    </button>
+                                </form>
+
+                                <!-- 4. DEACTIVATE AN ACTIVE EMPLOYEE ACCOUNT -->
+                                <!-- The employee account is disabled but its history is kept. -->
+                                <form
+                                    method="post"
+                                    action="{{ url_for('deactivate_user', user_id=employee.user_id) }}"
+                                    onsubmit="return confirm('Deactivate this account?')"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token() }}"
+                                    >
+                                    <button class="button danger small" type="submit">
+                                        Deactivate
+                                    </button>
+                                </form>
+
+                            {% elif employee.account_status == "inactive"
+                                      and employee.user_id != current_user.user_id %}
+
+                                <!-- 5. DELETE AN INACTIVE EMPLOYEE ACCOUNT -->
+                                <!-- The backend only allows deletion if no SOC history depends on the account. -->
+                                <form
+                                    method="post"
+                                    action="{{ url_for('delete_user', user_id=employee.user_id) }}"
+                                    onsubmit="return confirm('Permanently delete this inactive account? This is only possible if it has no historical SOC records.')"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token() }}"
+                                    >
+                                    <button class="button danger small" type="submit">
+                                        Delete
+                                    </button>
+                                </form>
+
+                            <!-- Do not show account actions for the currently logged-in user. -->
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Team & Assignments{% endblock %}
+{% block heading %}Team & Assignments{% endblock %}
+
+{% block content %}
+    <!-- 1. SHOW ALL OPERATIONAL TEAMS AND THEIR MEMBER COUNTS -->
+    <section class="panel">
+        <h2>Operational Teams</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Team</th><th>Description</th><th>Members</th></tr>
+                </thead>
+                <tbody>
+                    {% for team in teams %}
+                        <tr>
+                            <td>{{ team.team_name }}</td>
+                            <td>{{ team.description }}</td>
+                            <td>{{ team.member_count }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3" class="empty">No operational teams found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 2. SHOW EMPLOYEES WHO BELONG TO THE TEAMS -->
+    <section class="panel">
+        <h2>Team Members</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Name</th><th>Email</th><th>Team</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    {% for member in members %}
+                        <tr>
+                            <td>{{ member.full_name }}</td>
+                            <td>{{ member.email }}</td>
+                            <td>{{ member.team_name }}</td>
+                            <td>{{ member.account_status }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="4" class="empty">No team members found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 3. SHOW ALERTS THAT ARE CURRENTLY ASSIGNED TO EMPLOYEES -->
+    <section class="panel">
+        <h2>Active Alert Assignments</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Alert</th><th>Owner</th><th>Team</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in assignments %}
+                        <tr>
+                            <td>#{{ item.alert_id }} · {{ item.alert_name }}</td>
+                            <td>{{ item.full_name }}</td>
+                            <td>{{ item.team_name }}</td>
+                            <td>{{ item.status }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="4" class="empty">No active assignments.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 4. LET THE SUPERVISOR ASSIGN AN UNASSIGNED ALERT TO AN ACTIVE ANALYST -->
+    <section class="panel">
+        <h2>Assign or Reassign Alert</h2>
+        <form method="post" action="{{ url_for('team_assign_alert') }}" class="form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+                <label for="alert_id">Unassigned Alert</label>
+                <select id="alert_id" name="alert_id" required>
+                    {% for item in unassigned %}
+                        <option value="{{ item.alert_id }}">
+                            #{{ item.alert_id }} — {{ item.alert_name }} ({{ item.status }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="user_id">Active Analyst</label>
+                <select id="user_id" name="user_id" required>
+                    {% for person in analysts %}
+                        <option value="{{ person.user_id }}">
+                            {{ person.full_name }} — {{ person.team_name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-action">
+                <button class="button primary" type="submit">Assign Alert</button>
+            </div>
+        </form>
+    </section>
+{% endblock %}

@@ -1,0 +1,97 @@
+
+{% extends "base.html" %}
+{% block title %}Incident Response{% endblock %}
+{% block heading %}Incident Response{% endblock %}
+{% block content %}
+
+<section class="panel">
+    <h2>Request an Authorized Response</h2>
+
+    <p class="muted">
+        L2 analysts investigate incidents and authorize appropriate response requests.
+        Wazuh Active Response must be configured and tested before any endpoint action can execute.
+    </p>
+
+    {% if can_authorize_response %}
+    <form class="stack-form" method="post">
+        <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+
+        <label for="alert_id">Related Alert</label>
+        <select id="alert_id" name="alert_id" required>
+            {% for a in alerts %}
+            <option value="{{ a.alert_id }}">
+                #{{ a.alert_id }} — {{ a.alert_name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <label for="action">Response Action</label>
+        <select id="action" name="action" required>
+            <option value="Request IP block">Request IP block</option>
+            <option value="Request host isolation">Request host isolation</option>
+        </select>
+
+        <label for="target">Target IP or Host</label>
+        <input id="target" name="target" type="text"
+               placeholder="Enter target IP address or hostname" required>
+
+        <label for="reason">Justification</label>
+        <textarea id="reason" name="reason" rows="3"
+                  placeholder="Explain the investigation findings and why this response is necessary..."
+                  required></textarea>
+
+        <button class="button primary" type="submit">
+            Authorize Response Request
+        </button>
+    </form>
+    {% else %}
+    <p class="muted">
+        Response authorization is available to assigned L2 analysts.
+        L1 analysts should escalate incidents to L2 for investigation.
+    </p>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Response Request History</h2>
+
+    <p class="muted">
+        Review authorized response requests and their Wazuh integration status.
+    </p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Alert</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Authorized By</th>
+                    <th>Status</th>
+                    <th>Time</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in actions %}
+                <tr>
+                    <td>#{{ item.alert_id }} · {{ item.alert_name }}</td>
+                    <td>{{ item.action }}</td>
+                    <td>{{ item.target }}</td>
+                    <td>{{ item.full_name }}</td>
+                    <td>{{ item.status }}</td>
+                    <td>{{ item.created_at }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td class="empty" colspan="6">
+                        No response requests recorded.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,19 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+soc_automation.db
+*.db-journal
+private_key.pem
+.env.bak
+*.pem
+# Backup files
+*.backup*
+*.bak
+
+# Debug logs
+*.log
+
+# Database backups
+*.db.backup*

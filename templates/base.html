@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <!-- 1. SET UP THE PAGE AND CONNECT THE CSS FILE -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>
+        {% block title %}SOC Automation Center{% endblock %}
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+    {% if current_user %}
+        <!-- 2. SHOW THE MAIN APPLICATION LAYOUT FOR LOGGED-IN USERS -->
+        <div class="app-shell">
+            <aside class="sidebar">
+                <a class="brand" href="{{ url_for('dashboard') }}">
+                    <span class="brand-mark">⬡</span>
+
+                    <span>
+                        <b>SOC AUTOMATION</b>
+                        <small>SECURITY OPERATIONS CENTER</small>
+                    </span>
+                </a>
+
+                <!-- 3. SHOW THE MAIN NAVIGATION LINKS -->
+                <div class="nav-label">WORKSPACE</div>
+
+                <a class="nav-link" href="{{ url_for('dashboard') }}">▦ Dashboard</a>
+
+                <a class="nav-link" href="{{ url_for('alerts') }}">
+                    ◈ {{ "All Alerts" if current_user.role == "supervisor" else "Alerts" }}
+                </a>
+
+                <a class="nav-link" href="{{ url_for('incidents') }}">
+                    ▤ {{ "All Incidents" if current_user.role == "supervisor" else "Incidents" }}
+                </a>
+
+                <a class="nav-link" href="{{ url_for('ml_analysis') }}">◎ ML Analysis</a>
+                <a class="nav-link" href="{{ url_for('incident_response') }}">⛨ Incident Response</a>
+                <a class="nav-link" href="{{ url_for('reports') }}">▥ Reports</a>
+
+                <!-- 4. SHOW ADMINISTRATION LINKS ONLY TO THE SUPERVISOR -->
+                {% if current_user.role == "supervisor" %}
+                    <div class="nav-label">ADMINISTRATION</div>
+
+                    <a class="nav-link" href="{{ url_for('teams_assignments') }}">♧ Team & Assignments</a>
+                    <a class="nav-link" href="{{ url_for('users') }}">♙ User Management</a>
+                    <a class="nav-link" href="{{ url_for('audit_page') }}">≡ Audit Logs</a>
+                {% endif %}
+
+                <!-- 5. SHOW THE USER DETAILS AND SIGN-OUT BUTTON -->
+                <div class="sidebar-bottom">
+                    <small>{{ current_user.full_name }}</small>
+
+                    <span>
+                        {{
+                            "Supervisor"
+                            if current_user.role == "supervisor"
+                            else (current_team or "Analyst")
+                        }}
+                    </span>
+
+                    <form
+                        method="post"
+                        action="{{ url_for('logout') }}"
+                    >
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        >
+
+                        <button class="logout" type="submit">
+                            Sign out
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+            <!-- 6. SHOW THE PAGE TITLE, NOTIFICATIONS, AND PAGE CONTENT -->
+            <main class="main-area">
+                <header class="topbar">
+                    <div>
+                        <h1>
+                            {% block heading %}Dashboard{% endblock %}
+                        </h1>
+
+                        <p>
+                            Security monitoring · Triage · Incident response
+                        </p>
+                    </div>
+
+                    <div class="user-chip">
+                        <span class="status-dot"></span>
+                        {{ current_user.full_name }}
+                    </div>
+                </header>
+
+                <section class="content">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="flash {{ category }}">
+                                    {{ message }}
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+
+                    {% block content %}{% endblock %}
+                </section>
+            </main>
+        </div>
+
+    {% else %}
+        <!-- 7. SHOW LOGIN OR SETUP PAGES WHEN NO USER IS LOGGED IN -->
+        <main class="auth-shell">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block auth %}{% endblock %}
+        </main>
+    {% endif %}
+
+
+    <!-- 8. SET UP WEB PUSH NOTIFICATIONS FOR THE USER -->
+    <!-- WEB PUSH NOTIFICATIONS -->
+    <script>
+        function urlBase64ToUint8Array(base64String) {
+            const padding = "=".repeat((4 - base64String.length % 4) % 4);
+
+            const base64 = (base64String + padding)
+                .replace(/-/g, "+")
+                .replace(/_/g, "/");
+
+            const rawData = window.atob(base64);
+
+            return Uint8Array.from(
+                rawData,
+                char => char.charCodeAt(0)
+            );
+        }
+
+        if ("serviceWorker" in navigator && "PushManager" in window) {
+
+            window.addEventListener("load", async function () {
+
+                try {
+                    const registration =
+                        await navigator.serviceWorker.register("/sw.js");
+
+                    console.log(
+                        "SOC Service Worker registered:",
+                        registration.scope
+                    );
+
+                    if (Notification.permission !== "granted") {
+                        console.log("Notification permission is not granted.");
+                        return;
+                    }
+
+                    const keyResponse =
+                        await fetch("/api/push/public-key");
+
+                    if (!keyResponse.ok) {
+                        throw new Error(
+                            "Could not retrieve the VAPID public key."
+                        );
+                    }
+
+                    const keyData = await keyResponse.json();
+
+                    let subscription =
+                        await registration.pushManager.getSubscription();
+
+                    if (!subscription) {
+                        subscription =
+                            await registration.pushManager.subscribe({
+                                userVisibleOnly: true,
+                                applicationServerKey:
+                                    urlBase64ToUint8Array(keyData.publicKey)
+                            });
+                    }
+
+                    const saveResponse = await fetch(
+                        "/api/push/subscribe",
+                        {
+                            method: "POST",
+
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+
+                            body: JSON.stringify(subscription)
+                        }
+                    );
+
+                    if (!saveResponse.ok) {
+                        throw new Error(
+                            "Could not save the push subscription."
+                        );
+                    }
+
+                    console.log(
+                        "SOC Push Subscription saved successfully."
+                    );
+
+                } catch (error) {
+                    console.error(
+                        "SOC Push Subscription error:",
+                        error
+                    );
+                }
+            });
+        }
+    </script>
+
+    <!-- 9. LOAD THE MAIN JAVASCRIPT FILE FOR THE APPLICATION -->
+    <!-- EXISTING APPLICATION JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+</body>
+</html>

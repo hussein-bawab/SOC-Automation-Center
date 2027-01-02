@@ -1,0 +1,11 @@
+Dashboard fixes included in this package
+========================================
+
+1. The /dashboard route now sends severity_data, status_data, chart_max, and avg_l2_display to dashboard.html.
+2. Severity and status chart datasets include all expected categories, including categories with zero alerts, so chart labels/rows remain visible.
+3. The L2 resolution metric averages completed L2 SLA intervals only (l2_sla_started_at to l2_sla_stopped_at).
+4. The status chart now uses the correct per-status CSS class lookup.
+5. The existing lightweight alert refresh remains enabled at 5-second intervals. It polls /api/alerts/updates and reloads the dashboard only when the visible alert queue changes.
+6. The temporary red TEST diagnostic text has been removed.
+
+Validation performed: Python syntax compilation succeeded for app.py and models/database.py. A full Flask test-client run could not be performed in this packaging environment because Flask is not installed here. The included run_windows.bat installs requirements in the local .venv before launching the application.

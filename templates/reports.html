@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports & SLA{% endblock %}
+
+{% block content %}
+<!-- 1. SHOW THE ALERT SUMMARY AND EXPORT OPTION -->
+<div class="panel-heading">
+    <div>
+        <h2>Alert Summary</h2>
+        <p class="muted">
+            Alert counts grouped by severity and workflow status.
+        </p>
+    </div>
+
+    <!-- Only the Supervisor can export the report as a CSV file. -->
+    {% if current_user.role == "supervisor" %}
+        <a class="button primary" href="{{ url_for('export_reports') }}">
+            Export CSV
+        </a>
+    {% endif %}
+</div>
+
+<!-- 2. DISPLAY THE NUMBER OF ALERTS FOR EACH SEVERITY AND STATUS -->
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Count</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for row in summary %}
+                    <tr>
+                        <td>{{ row.severity }}</td>
+                        <td>{{ row.status }}</td>
+                        <td>{{ row.total }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="3" class="empty">
+                            No report data is available.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 3. SHOW WHEN EACH ALERT'S L2 SLA STARTED AND STOPPED -->
+<section class="panel">
+    <h2>L2 SLA Timestamps</h2>
+    <p class="muted">
+        The system records SLA start and stop timestamps. Duration and breach
+        policies can be configured in a later phase.
+    </p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Alert</th>
+                    <th>Started</th>
+                    <th>Stopped</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in sla %}
+                    <tr>
+                        <td>#{{ item.alert_id }}</td>
+                        <td>{{ item.l2_sla_started_at or "—" }}</td>
+                        <td>{{ item.l2_sla_stopped_at or "Running" }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="3" class="empty">
+                            No escalations have been recorded.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

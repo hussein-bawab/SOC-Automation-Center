@@ -1,0 +1,204 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Security Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- 1. DASHBOARD INTRODUCTION -->
+<div class="dashboard-intro">
+    <div>
+        <h2>Security Operations Overview</h2>
+        <p class="muted">
+            Monitor alert severity, workflow status and investigation performance.
+        </p>
+    </div>
+
+    <a class="button" href="{{ url_for('alerts') }}">
+        Open alert queue
+    </a>
+</div>
+
+
+<!-- 2. MAIN SECURITY NUMBERS -->
+<div class="grid stats dashboard-stats">
+    <div class="stat-card">
+        <span>Total alerts</span>
+        <strong id="metric-total">{{ totals.total }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Critical alerts</span>
+        <strong id="metric-critical" class="danger-text">{{ totals.critical }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>L1 active queue</span>
+        <strong id="metric-l1">{{ totals.l1 }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Escalated to L2</span>
+        <strong id="metric-l2" class="warning-text">{{ totals.l2 }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Open incidents</span>
+        <strong id="metric-incidents">{{ totals.incidents }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Average L2 resolution time</span>
+        <strong id="metric-l2-average">{{ avg_l2_display }}</strong>
+        <small class="metric-caption">Based on completed L2 SLA intervals</small>
+    </div>
+</div>
+
+
+<!-- 3. ALERT SEVERITY AND WORKFLOW CHARTS -->
+<div class="dashboard-analytics">
+
+    <section class="panel analytics-panel">
+        <h2>Alerts by Severity</h2>
+        <p class="chart-subtitle">
+            Distribution of alerts visible to your account.
+        </p>
+
+        <div class="chart-list">
+            {% for item in severity_data %}
+            <div class="chart-row">
+                <span class="chart-label">{{ item.label }}</span>
+
+                <div
+                    class="chart-track"
+                    role="img"
+                    aria-label="{{ item.label }}: {{ item.total }} alerts"
+                >
+                    <progress
+                        class="chart-progress severity-progress-{{ item.label|lower }}"
+                        value="{{ item.total }}"
+                        max="{{ chart_max if chart_max else 1 }}"
+                    ></progress>
+                </div>
+
+                <span class="chart-value">{{ item.total }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="panel analytics-panel">
+        <h2>Alerts by Status</h2>
+        <p class="chart-subtitle">
+            Current workflow distribution of visible alerts.
+        </p>
+
+        <div class="chart-list">
+            {% for item in status_data %}
+            <div class="chart-row">
+                <span class="chart-label">{{ item.label }}</span>
+
+                <div
+                    class="chart-track"
+                    role="img"
+                    aria-label="{{ item.label }}: {{ item.total }} alerts"
+                >
+                    {% set status_class = {
+                        'New': 'new',
+                        'In Progress': 'progress',
+                        'Escalated': 'escalated',
+                        'Resolved': 'resolved',
+                        'Closed': 'closed'
+                    } %}
+
+                    <progress
+                        class="chart-progress status-progress status-progress-{{ status_class[item.label] }}"
+                        value="{{ item.total }}"
+                        max="{{ chart_max if chart_max else 1 }}"
+                    ></progress>
+                </div>
+
+                <span class="chart-value">{{ item.total }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+</div>
+
+
+<!-- 4. DISPLAY ONLY THE FOUR MOST RECENT ALERTS -->
+<div class="dashboard-lower">
+
+    <section
+        class="panel"
+        data-live-alerts="{{ url_for('alert_updates', limit=4) }}"
+        data-refresh-seconds="5"
+        data-alert-state="{{ dashboard_alert_state|e }}"
+    >
+        <div class="panel-heading dashboard-table-title">
+            <div>
+                <h2>Recent Security Alerts</h2>
+                <p class="muted">
+                    Showing the four latest alerts recorded by the platform.
+                </p>
+            </div>
+
+            <a class="button" href="{{ url_for('alerts') }}">
+                View all alerts
+            </a>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Alert</th>
+                        <th>Severity</th>
+                        <th>Status</th>
+                        <th>Owner</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+
+                <tbody id="live-dashboard-alert-rows">
+                    {% for alert in alerts[:4] %}
+                    <tr>
+                        <td>#{{ alert.alert_id }}</td>
+
+                        <td>
+                            <a href="{{ url_for('alert_detail', alert_id=alert.alert_id) }}">
+                                {{ alert.alert_name }}
+                            </a>
+                        </td>
+
+                        <td>
+                            <span class="severity {{ alert.severity|lower }}">
+                                {{ alert.severity }}
+                            </span>
+                        </td>
+
+                        <td>{{ alert.status }}</td>
+
+                        <td>{{ alert.owner_name or "Unassigned" }}</td>
+
+                        <td>{{ alert.created_at|format_timestamp }}</td>
+                    </tr>
+
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="empty">
+                            No alerts have been recorded yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+{% endblock %}

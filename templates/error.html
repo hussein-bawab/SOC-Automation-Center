@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Error {{ code }}{% endblock %}
+{% block heading %}Request Could Not Be Completed{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <h2>Error {{ code }}</h2>
+    <p>{{ message }}</p>
+
+    <a class="button" href="{{ url_for('dashboard') }}">
+        Return to Dashboard
+    </a>
+</section>
+{% endblock %}

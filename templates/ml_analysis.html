@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}ML Analysis{% endblock %}
+{% block heading %}ML Risk Analysis{% endblock %}
+
+{% block content %}
+
+{% if analysis.ready %}
+
+<section class="panel">
+    <h2>Model Overview</h2>
+    <div class="stats-grid">
+        <div class="stat-card"><span>Training Alerts</span><h2>{{ analysis.training_count }}</h2></div>
+        <div class="stat-card"><span>Anomalous Alerts</span><h2>{{ analysis.anomalous_count }}</h2></div>
+        <div class="stat-card"><span>Normal Alerts</span><h2>{{ analysis.normal_count }}</h2></div>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>Evaluation Against L2 Feedback</h2>
+    {% set e = analysis.evaluation %}
+    <div class="stats-grid">
+        <div class="stat-card"><span>Labelled Alerts</span><h2>{{ e.labelled }}</h2></div>
+        <div class="stat-card"><span>Precision</span><h2>{{ e.precision }}</h2></div>
+        <div class="stat-card"><span>Recall</span><h2>{{ e.recall }}</h2></div>
+    </div>
+    <p class="muted">
+        Flagged real threats: {{ e.tp }} · Flagged false alarms: {{ e.fp }} ·
+        Missed threats: {{ e.fn }} · Correctly ignored: {{ e.tn }}.
+        Only alerts L2 marked True or False Positive are counted.
+    </p>
+</section>
+
+<section class="panel">
+    <h2>Alert Analysis Results</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Alert</th><th>Wazuh Severity</th><th>Anomaly Score</th>
+                    <th>ML Prediction</th><th>Score Interpretation</th>
+                    <th>Feature Signals</th><th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in analysis.scored %}
+                <tr>
+                    <td>#{{ item.alert.alert_id }} · {{ item.alert.alert_name }}</td>
+                    <td>{{ item.wazuh_severity }}</td>
+                    <td><strong>{{ item.score }}/100</strong></td>
+                    <td>
+                        <span class="badge {{ 'danger' if item.is_anomaly else 'success' }}">
+                            {{ item.prediction }}
+                        </span>
+                    </td>
+                    <td>{{ item.score_band }}</td>
+                    <td><ul>{% for signal in item.indicators %}<li>{{ signal }}</li>{% endfor %}</ul></td>
+                    <td><a class="button small" href="{{ url_for('alert_detail', alert_id=item.alert.alert_id) }}">Open</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% else %}
+
+<section class="panel">
+    <h2>Insufficient Training Data</h2>
+    <p>{{ analysis.message }}</p>
+</section>
+
+{% endif %}
+
+{% endblock %}

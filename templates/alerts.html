@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Security Alerts{% endblock %}
+{% block heading %}Security Alerts{% endblock %}
+
+{% block content %}
+
+<!-- 1. SHOW THE ALERT QUEUE FOR THE USER'S TEAM -->
+<div class="panel-heading">
+    <div>
+        <h2>{{ team or "Supervisor" }} Queue</h2>
+        <p class="muted">
+            {% if team == "SOC Analyst L1" %}
+                New alerts arrive here first. Claim, investigate, and escalate when needed.
+            {% elif team == "SOC Analyst L2" %}
+                Shared queue of alerts escalated by L1. Claim an alert to begin investigation.
+            {% else %}
+                Supervisor overview of alert ownership and escalation.
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- 2. FILTER ALERTS -->
+<section class="panel">
+    <h2>Filter Alerts</h2>
+    <p class="muted">
+        Search alerts by name and narrow the results by severity or status.
+    </p>
+
+    <div class="form-grid">
+        <div>
+            <label for="alert-search">Alert / Malware Name</label>
+            <input type="text" id="alert-search" placeholder="Search Trojan, Ransomware...">
+        </div>
+
+        <div>
+            <label for="severity-filter">Severity</label>
+            <select id="severity-filter">
+                <option value="">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+            </select>
+        </div>
+
+        <div>
+            <label for="status-filter">Status</label>
+            <select id="status-filter">
+                <option value="">All Statuses</option>
+                <option value="new">New</option>
+                <option value="in progress">In Progress</option>
+                <option value="escalated">Escalated</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+            </select>
+        </div>
+
+        <div class="form-action">
+            <button type="button" class="button" id="clear-alert-filters">
+                Clear Filters
+            </button>
+        </div>
+    </div>
+
+    <p id="alert-filter-count" class="muted">Showing all alerts</p>
+</section>
+
+<!-- 3. DISPLAY ALERTS AND REFRESH AUTOMATICALLY -->
+<section
+    class="panel"
+    data-live-alerts="{{ url_for('alert_updates') }}"
+    data-refresh-seconds="{{ refresh_seconds }}"
+    data-alert-state="{{ alert_state|e }}"
+>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Alert ID</th>
+                    <th>Alert Name</th>
+                    <th>Severity</th>
+                    <th>Source IP</th>
+                    <th>Status</th>
+                    <th>Owner</th>
+                    <th>Source</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="live-alert-rows">
+                {% for alert in alerts %}
+                <tr>
+                    <td>#{{ alert.alert_id }}</td>
+                    <td>
+                        <a href="{{ url_for('alert_detail', alert_id=alert.alert_id) }}">
+                            {{ alert.alert_name }}
+                        </a>
+                    </td>
+                    <td>
+                        <span class="severity {{ alert.severity|lower }}">
+                            {{ alert.severity }}
+                        </span>
+                    </td>
+                    <td>{{ alert.source_ip or "—" }}</td>
+                    <td>{{ alert.status }}</td>
+                    <td>{{ alert.owner_name or "Unassigned" }}</td>
+                    <td>{{ alert.source }}</td>
+                    <td>
+                        <a class="button small" href="{{ url_for('alert_detail', alert_id=alert.alert_id) }}">
+                            Open
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty">
+                        No alerts are currently available in this queue.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 4. ALERT FILTERING FUNCTIONALITY -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const search = document.getElementById("alert-search");
+    const severity = document.getElementById("severity-filter");
+    const status = document.getElementById("status-filter");
+    const clear = document.getElementById("clear-alert-filters");
+    const count = document.getElementById("alert-filter-count");
+    const tbody = document.getElementById("live-alert-rows");
+
+    if (!search || !severity || !status || !tbody) return;
+
+    function filterAlerts() {
+        const searchValue = search.value.trim().toLowerCase();
+        const severityValue = severity.value.toLowerCase();
+        const statusValue = status.value.toLowerCase();
+
+        const rows = Array.from(tbody.querySelectorAll("tr"))
+            .filter(row => row.cells.length === 8);
+
+        let visible = 0;
+
+        rows.forEach(row => {
+            const alertName = row.cells[1].textContent.toLowerCase();
+            const alertSeverity = row.cells[2].textContent.trim().toLowerCase();
+            const alertStatus = row.cells[4].textContent.trim().toLowerCase();
+
+            const matchesSearch = alertName.includes(searchValue);
+            const matchesSeverity = !severityValue || alertSeverity === severityValue;
+            const matchesStatus = !statusValue || alertStatus === statusValue;
+            const show = matchesSearch && matchesSeverity && matchesStatus;
+
+            row.style.display = show ? "" : "none";
+            if (show) visible++;
+        });
+
+        count.textContent = `Showing ${visible} of ${rows.length} alerts`;
+    }
+
+    search.addEventListener("input", filterAlerts);
+    severity.addEventListener("change", filterAlerts);
+    status.addEventListener("change", filterAlerts);
+
+    clear.addEventListener("click", function () {
+        search.value = "";
+        severity.value = "";
+        status.value = "";
+        filterAlerts();
+    });
+
+    // Reapply filters whenever the live alert table is refreshed.
+    const observer = new MutationObserver(filterAlerts);
+    observer.observe(tbody, { childList: true });
+    filterAlerts();
+});
+</script>
+
+{% endblock %}

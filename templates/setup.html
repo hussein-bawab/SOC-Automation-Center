@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Initial Setup{% endblock %}
+
+{% block auth %}
+    <!-- 1. SHOW THE SOC AUTOMATION BRAND AND SETUP PAGE TITLE -->
+    <div class="auth-card">
+        <div class="brand centered">
+            <span class="brand-mark">⬡</span>
+
+            <span>
+                <b>SOC AUTOMATION</b>
+                <small>INITIAL SYSTEM SETUP</small>
+            </span>
+        </div>
+
+        <!-- 2. EXPLAIN THAT THIS PAGE CREATES THE FIRST SUPERVISOR -->
+        <h1>Create Supervisor</h1>
+        <p class="muted">
+            Create the first administrator account.
+        </p>
+
+        <!-- 3. FORM TO CREATE THE FIRST SUPERVISOR ACCOUNT -->
+        <form method="post">
+            <!-- Protect the form from unwanted requests -->
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <!-- Enter the supervisor's full name -->
+            <label for="full_name">Full Name</label>
+            <input
+                id="full_name"
+                name="full_name"
+                type="text"
+                required
+            >
+
+            <!-- Enter the supervisor's email address -->
+            <label for="email">Email Address</label>
+            <input
+                id="email"
+                name="email"
+                type="email"
+                required
+            >
+
+            <!-- Create a password with at least 12 characters -->
+            <label for="password">Password (12+ characters)</label>
+            <input
+                id="password"
+                name="password"
+                type="password"
+                minlength="12"
+                required
+            >
+
+            <!-- Re-enter the password to confirm it -->
+            <label for="confirm_password">Confirm Password</label>
+            <input
+                id="confirm_password"
+                name="confirm_password"
+                type="password"
+                minlength="12"
+                required
+            >
+
+            <!-- Submit the form to create the supervisor -->
+            <button class="button primary full" type="submit">
+                Create Supervisor
+            </button>
+        </form>
+    </div>
+{% endblock %}

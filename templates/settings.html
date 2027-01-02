@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block heading %}System Settings{% endblock %}
+{% block content %}
+<!-- 1. SHOW THE APPLICATION SETTINGS -->
+<section class="panel">
+ <h2>
+  Application Settings
+ </h2>
+ <p class="muted">
+  These settings are stored in the application database. SMTP credentials and Wazuh secrets belong in environment variables, not this page.
+ </p>
+ <!-- 2. LET THE SUPERVISOR CHANGE THE ML ALERT THRESHOLD -->
+ <form class="stack-form" method="post">
+  <input name="csrf_token" type="hidden" value="{{ csrf_token() }}"/>
+  <label for="ml_threshold">
+   ML risk notification threshold (0–100)
+  </label>
+  <input id="ml_threshold" max="100" min="0" name="ml_threshold" required="" type="number" value="{{ settings.get('ml_threshold','75') }}"/>
+  <!-- 3. SET HOW OFTEN THE ALERTS REFRESH AUTOMATICALLY -->
+  <label for="refresh_seconds">
+   Automatic alert refresh interval (3–120 seconds)
+  </label>
+  <input id="refresh_seconds" max="120" min="3" name="refresh_seconds" required="" type="number" value="{{ settings.get('refresh_seconds','5') }}"/>
+  <!-- 4. CHOOSE WHETHER TO SEND EMAILS FOR HIGH AND CRITICAL ALERTS -->
+  <label class="checkbox">
+   <input {% if settings.get('notify_high','1') == '1' %}checked{% endif %}="" name="notify_high" type="checkbox" value="yes"/>
+   Notify configured recipients for High and Critical alerts
+  </label>
+  <!-- 5. SAVE THE CHANGES -->
+  <button class="button primary" type="submit">
+   Save Settings
+  </button>
+ </form>
+</section>
+<!-- 6. SHOW THE CONNECTION STATUS OF THE SYSTEM INTEGRATIONS -->
+<section class="panel">
+ <h2>
+  Integration Status
+ </h2>
+ <p>
+  Wazuh Manager:
+  <strong>
+   Not connected
+  </strong>
+ </p>
+ <p>
+  Email SMTP:
+  <strong>
+   {{ 'Configured' if config.get('SMTP_HOST') else 'Not configured' }}
+  </strong>
+ </p>
+</section>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Incidents{% endblock %}
+{% block heading %}{{ 'All Incidents' if current_user.role == 'supervisor' else 'Incidents' }}{% endblock %}
+{% block content %}
+
+<!-- 1. CREATE A NEW INCIDENT -->
+<section class="panel">
+ <h2>
+  Create or Manage Incident
+ </h2>
+ <p class="muted">
+  Analysts create incidents linked to alerts they own. Supervisors can create standalone incidents and review all incidents.
+ </p>
+ <form class="stack-form" method="post">
+  <input name="csrf_token" type="hidden" value="{{ csrf_token() }}"/>
+  <label for="title">
+   Incident title
+  </label>
+  <input id="title" name="title" required=""/>
+  <label for="severity">
+   Severity
+  </label>
+  <select id="severity" name="severity">
+   <option>
+    Critical
+   </option>
+   <option>
+    High
+   </option>
+   <option selected="">
+    Medium
+   </option>
+   <option>
+    Low
+   </option>
+  </select>
+  {% if current_user.role == 'analyst' %}
+  <label for="alert_id">
+   Link to an alert you own
+  </label>
+  <select id="alert_id" name="alert_id" required="">
+   {% for a in own_alerts %}
+   <option value="{{ a.alert_id }}">
+    #{{ a.alert_id }} — {{ a.alert_name }}
+   </option>
+   {% endfor %}
+  </select>
+  {% endif %}
+  <label for="description">
+   Description
+  </label>
+  <textarea id="description" name="description" rows="3"></textarea>
+  <button class="button primary" type="submit">
+   Create Incident
+  </button>
+ </form>
+</section>
+
+<!-- 2. DISPLAY THE INCIDENTS THE USER IS ALLOWED TO SEE -->
+<section class="panel">
+ <h2>
+  {{ 'All Incidents' if current_user.role == 'supervisor' else 'Incidents Related to My Alerts' }}
+ </h2>
+ <div class="table-wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>
+      ID
+     </th>
+     <th>
+      Title
+     </th>
+     <th>
+      Severity
+     </th>
+     <th>
+      Status
+     </th>
+     <th>
+      Linked Alerts
+     </th>
+     <th>
+      Description
+     </th>
+     <th>
+      Update
+     </th>
+    </tr>
+   </thead>
+   <tbody>
+    {% for incident in incidents %}
+    <tr>
+     <td>
+      #{{ incident.incident_id }}
+     </td>
+     <td>
+      {{ incident.title }}
+     </td>
+     <td>
+      {{ incident.severity }}
+     </td>
+     <td>
+      {{ incident.status }}
+     </td>
+     <td>
+      {{ incident.linked_alerts or 'Standalone' }}
+     </td>
+     <td>
+      {{ incident.description or '—' }}
+     </td>
+     <td>
+      <form action="{{ url_for('update_incident_status', incident_id=incident.incident_id) }}" method="post">
+       <input name="csrf_token" type="hidden" value="{{ csrf_token() }}"/>
+       <select name="status">
+        <option {% if incident.status=='Open' %}selected{% endif %}="">
+         Open
+        </option>
+        <option {% if incident.status=='In Progress' %}selected{% endif %}="">
+         In Progress
+        </option>
+        <option {% if incident.status=='Resolved' %}selected{% endif %}="">
+         Resolved
+        </option>
+       </select>
+       <button class="button small" type="submit">
+        Save
+       </button>
+      </form>
+     </td>
+    </tr>
+    {% else %}
+    <tr>
+     <td class="empty" colspan="7">
+      No incidents available to display.
+     </td>
+    </tr>
+    {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% endblock %}

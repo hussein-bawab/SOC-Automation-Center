@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In{% endblock %}
+
+{% block auth %}
+<!-- 1. SHOW THE SOC LOGIN PAGE AND ITS BRANDING -->
+<div class="auth-card">
+
+    <div class="brand centered">
+        <span class="brand-mark">⬡</span>
+
+        <span>
+            <b>SOC AUTOMATION</b>
+            <small>SECURITY OPERATIONS CENTER</small>
+        </span>
+    </div>
+
+    <h1>Secure Sign In</h1>
+    <p class="muted">Authorized personnel only.</p>
+
+    <!-- 2. LET AN EMPLOYEE ENTER THEIR EMAIL AND PASSWORD -->
+    <form method="post">
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+        >
+
+        <label for="email">Email Address</label>
+        <input
+            id="email"
+            type="email"
+            name="email"
+            autocomplete="username"
+            required
+        >
+
+        <label for="password">Password</label>
+        <input
+            id="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+        >
+
+        <button class="button primary full" type="submit">
+            Sign In
+        </button>
+    </form>
+
+    <!-- 3. SHOW THE FIRST-TIME SETUP LINK WHEN IT IS AVAILABLE -->
+    {% if setup_available %}
+    <p class="muted small">
+        First time?
+
+        <a href="{{ url_for('setup') }}">
+            Initialize the Supervisor account
+        </a>
+    </p>
+    {% endif %}
+
+</div>
+{% endblock %}
